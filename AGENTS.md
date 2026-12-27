@@ -14,3 +14,4 @@ Rules:
 - Write a test for every check in SPEC.md.
 - Bad amount or not enough money: 400. Not found: 404.
 - Name already exists: 409.
+- Jobs are in the tasks folder. Do only the task I name. When it's done, update SPEC.md to match.
