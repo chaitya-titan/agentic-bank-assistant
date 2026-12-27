@@ -43,4 +43,13 @@ class AccountService {
 			.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Account not found"));
 	}
 
+	/**
+	 * Same as {@link #get(long)}, but holds the account's row until the transaction ends
+	 * so that its balance cannot change underneath the caller.
+	 */
+	Account getForUpdate(long id) {
+		return this.accounts.findWithLockById(id)
+			.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Account not found"));
+	}
+
 }

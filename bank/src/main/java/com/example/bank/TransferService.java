@@ -33,9 +33,23 @@ class TransferService {
 		if (fromId.equals(toId)) {
 			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "An account cannot send money to itself");
 		}
+		if (note != null && note.length() > Transfer.NOTE_MAX_LENGTH) {
+			throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+					"A note can have at most " + Transfer.NOTE_MAX_LENGTH + " characters");
+		}
 
-		Account from = this.accounts.get(fromId);
-		Account to = this.accounts.get(toId);
+		// Lock the lower account number first, whichever way the money is going, so two
+		// transfers between the same pair wait for each other instead of deadlocking.
+		Account from;
+		Account to;
+		if (fromId < toId) {
+			from = this.accounts.getForUpdate(fromId);
+			to = this.accounts.getForUpdate(toId);
+		}
+		else {
+			to = this.accounts.getForUpdate(toId);
+			from = this.accounts.getForUpdate(fromId);
+		}
 
 		if (amount > from.getBalance()) {
 			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Not enough money");

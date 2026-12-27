@@ -22,6 +22,10 @@ Rules:
 - Not enough money: error, and nothing changes.
 - Balance can go below 100 but not below 0. If someone tries to send money more than what they have. throw an error.
 - Self transfers should not be done.
+- A note can have at most 200 characters. Longer: error, and
+  no money moves.
+- Two transfers at the same moment never take a balance below
+  0 and never lose money. Each one waits its turn.
 - If any step fails, no money moves.
 
 How I will check it:
@@ -36,6 +40,13 @@ How I will check it:
 - Send 200 from Asha to account 99 -> Error: account not found. Asha keeps her money
 - Send 0, or minus 50 -> Error: amount must be more than 0
 - Show Asha’s past transfers -> 200 to Ravi, note “Rent”
+- Send 200 with a note of 200 characters -> it goes through
+- Send 200 with a note of 201 characters -> Error: the note is
+  too long. Nothing changes
+- Asha has 1000. Send 600 to Ravi twice at the same moment ->
+  one goes through, one errors. Asha has 400, not -200
+- Asha and Ravi have 1000 each. Send 50 back and forth ten
+  times each way at the same moment -> both still have 1000
 
 Built with: Spring Boot. Data is kept in H2, a small database
 that runs inside the app.

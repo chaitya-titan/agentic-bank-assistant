@@ -9,6 +9,8 @@ import jakarta.persistence.Id;
 @Entity
 public class Transfer {
 
+	static final int NOTE_MAX_LENGTH = 200;
+
 	@Id
 	@GeneratedValue(strategy = GenerationType.IDENTITY)
 	private Long id;
@@ -22,6 +24,7 @@ public class Transfer {
 	@Column(nullable = false)
 	private long amount;
 
+	@Column(length = NOTE_MAX_LENGTH)
 	private String note;
 
 	protected Transfer() {
