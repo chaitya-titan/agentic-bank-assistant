@@ -91,10 +91,77 @@ How I will check it:
 How to run it: see AGENTS.md.
 
 
+The bank's tools
+================
+
+What it is: a small Python program in the folder bank-tools. It
+is an MCP server, so a tool-using assistant such as Claude Code
+can act on the bank instead of only talking about it. Built with
+the official MCP Python SDK; it calls the bank's API at
+http://localhost:8080.
+
+What it does: five tools, and no others.
+
+1. show_balance(name) - what the account holds.
+2. create_account(name, amount) - open an account.
+3. send_money(from_name, to_name, amount, note) - move money.
+   The note is optional.
+4. past_transfers(name) - money sent and received.
+5. show_all_accounts() - every account the bank holds, with
+   its number, name and balance. It takes nothing, because
+   there is no name to look up.
+
+How it works: the tools that name a customer take that name,
+because that is what a customer says. The bank works in account
+numbers, so each of those first reads GET /accounts and matches
+the name.
+
+Rules:
+
+- No money rules live here. The opening minimum, the note
+  length, whether there is enough money - all of it stays in
+  the bank. The tools only carry the question there and the
+  answer back.
+- When the bank refuses, the tool returns the bank's own words,
+  such as "Not enough money" or "Starting amount must be at
+  least 100".
+- An unknown name: "There is no account for <name>."
+- The bank cannot be reached: the tool says so.
+
+How I will check it:
+
+- show_balance("Raj") with Raj on 100 -> "Raj has 100."
+- show_balance("Nobody") -> "There is no account for Nobody."
+- create_account("Raj", 100) -> opened, with the account number
+- create_account("Asha", 50) -> the bank's refusal, and no
+  account is opened
+- create_account("Raj", 500) when Raj exists -> the bank's
+  refusal
+- send_money("Asha", "Ravi", 200, "Rent") -> Asha has 800,
+  Ravi has 700
+- send_money("Asha", "Ravi", 5000) -> "Not enough money", and
+  Asha keeps her money
+- send_money with a note of 201 characters -> the bank's refusal
+- send_money("Asha", "Nobody", 200) -> no such account, and
+  Asha keeps her money
+- past_transfers("Asha") -> what she sent and received, by name
+- past_transfers("Raj") with none -> "Raj has no past transfers."
+- show_all_accounts() with Asha on 1000 and Ravi on 500 -> both,
+  with their account numbers and balances
+- show_all_accounts() with no accounts -> "The bank has no
+  accounts."
+- The server offers these five tools and no others.
+- The tests use a fake bank, so they need neither a running bank
+  nor the network.
+
+How to run it, and how to connect it to Claude Code: see
+AGENTS.md.
+
+
 Automatic checks
 ================
 
-What it is: GitHub Actions runs both test suites on every
+What it is: GitHub Actions runs all three test suites on every
 push and on every pull request.
 
 What it does:
@@ -105,8 +172,11 @@ What it does:
    and then `uv run pytest` in the assistant folder. The
    tests use the fake model, so the job needs neither
    Ollama nor the network.
+3. The bank tools job does the same in the bank-tools folder.
+   Those tests use a fake bank, so the job needs neither a
+   running bank nor the network.
 
-The two jobs run separately, so a failure shows which side
+The three jobs run separately, so a failure shows which side
 broke. A push with working code shows a green tick; a push
 with a broken test shows a red cross.
 

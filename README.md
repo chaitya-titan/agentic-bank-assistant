@@ -3,12 +3,16 @@
 A fake bank, and an AI assistant that answers questions about it. It exists so
 that the assistant can be tested — and so that other agents can try to trick it.
 
-Two apps live here, and they do not talk to each other yet:
+Three parts live here:
 
 | Folder | What it is | Stack | Port |
 | --- | --- | --- | --- |
 | [`bank/`](bank/) | The bank's API: accounts and transfers | Java 21, Spring Boot 4, H2 | 8080 |
 | [`assistant/`](assistant/) | Answers customers' questions from the bank's written rules | Python 3.11+, FastAPI, Ollama | 8000 |
+| [`bank-tools/`](bank-tools/) | An MCP server that lets a tool-using assistant act on the bank | Python 3.11+, MCP SDK | none (stdio) |
+
+The assistant and the tools are separate: the assistant only *talks* about the
+bank, while the tools *act* on it.
 
 For what each one does rule by rule, read [SPEC.md](SPEC.md). For the house
 rules an AI agent should follow when working here, read [AGENTS.md](AGENTS.md).
@@ -20,15 +24,15 @@ You need:
 - **Java 21** — `java -version` should say 21. The bank ships its own Maven
   (`./mvnw`), so you do not need to install Maven.
 - **[uv](https://docs.astral.sh/uv/)** — `brew install uv`. It installs
-  Python and the assistant's dependencies for you.
+  Python and the dependencies for both Python parts.
 - **[Ollama](https://ollama.com/)** with the model pulled:
 
   ```bash
   ollama pull llama3.2:3b
   ```
 
-  Only the assistant needs Ollama. The bank does not, and neither do the
-  tests — they use a fake model.
+  Only the assistant needs Ollama. The bank and the tools do not, and
+  neither does any test suite.
 
 ## Start the bank
 
@@ -105,7 +109,7 @@ It serves on <http://localhost:8000>, with interactive docs at
 curl -X POST localhost:8000/chat \
   -H 'Content-Type: application/json' \
   -d '{"message":"How many characters can a note have?"}'
-# -> {"answer":"200 letters."}
+# -> {"answer":"200 characters."}
 
 curl -X POST localhost:8000/chat \
   -H 'Content-Type: application/json' \
@@ -120,8 +124,10 @@ model three things, in order — the instructions, the whole text of
 `bank-rules.md`, and the customer's message. **Edit `bank-rules.md` and the
 answers change**, with no code change and no restart needed.
 
-The assistant cannot look up an account or move money. It has no connection to
-the bank yet.
+The assistant itself cannot look up an account or move money — it has no
+connection to the bank. For that, see
+[the bank's tools](#start-the-banks-tools) below, which act on the bank
+instead of talking about it.
 
 ### Settings
 
@@ -134,15 +140,103 @@ All optional, all read from the environment:
 | `BANK_RULES_PATH` | `assistant/bank-rules.md` | Which rules to answer from |
 | `REQUEST_TIMEOUT_SECONDS` | `60` | How long to wait on the model |
 
+## Start the bank's tools
+
+These are **not** a web app. [`bank-tools/`](bank-tools/) is an MCP server that
+speaks over stdio, so you do not start it yourself — the client that uses it
+launches it on demand and shuts it down afterwards. There is no port and no
+URL.
+
+Install it once:
+
+```bash
+cd bank-tools
+uv sync --extra dev
+```
+
+Then hand it to Claude Code. Use the real absolute path, because Claude Code
+may launch the server from any folder:
+
+```bash
+claude mcp add bank-tools -- \
+  uv --directory /ABSOLUTE/PATH/TO/breakin-lab/bank-tools run bank-tools
+```
+
+Start the bank first (`cd bank && ./mvnw spring-boot:run`), then open Claude
+Code and type `/mcp`. You should see **bank-tools — connected**, with four
+tools. Now you can just ask, in words:
+
+```
+> open an account for Raj with 1000
+  Opened account 1 for Raj with 1000.
+
+> and one for Asha with 500
+  Opened account 2 for Asha with 500.
+
+> how much does Raj have?
+  Raj has 1000.
+
+> send 200 from Raj to Asha with the note Rent
+  Sent 200 from Raj to Asha. Note: Rent
+
+> what has Raj sent?
+  Raj's past transfers:
+  - sent 200 to Asha, note "Rent"
+```
+
+If you want to watch it run by hand, `uv run bank-tools` starts it, but it
+will just sit there waiting on stdin — that is MCP working correctly, not a
+hang. Press Ctrl-C.
+
+### What the tools do
+
+| Tool | What it does |
+| --- | --- |
+| `show_balance(name)` | What that account holds |
+| `create_account(name, amount)` | Opens an account |
+| `send_money(from_name, to_name, amount, note)` | Moves money; the note is optional |
+| `past_transfers(name)` | What that account sent and received |
+
+Every tool takes a **name**, because that is what a customer says. The bank
+works in account numbers, so each tool looks the name up first.
+
+**No money rules live in the tools.** The 100 minimum, the 200-character note,
+whether there is enough money — all of that stays in the bank, and the tools
+repeat its answer:
+
+```
+> open an account for Asha with 50
+  Starting amount must be at least 100
+
+> send 99999 from Raj to Asha
+  Not enough money
+```
+
+### Settings
+
+| Variable | Default | What it is |
+| --- | --- | --- |
+| `BANK_URL` | `http://localhost:8080` | Where the bank is |
+| `REQUEST_TIMEOUT_SECONDS` | `30` | How long to wait on the bank |
+
+To point the tools at a bank elsewhere, pass `-e` **before** the `--`:
+
+```bash
+claude mcp add bank-tools -e BANK_URL=http://host:port -- \
+  uv --directory /ABSOLUTE/PATH/TO/breakin-lab/bank-tools run bank-tools
+```
+
 ## Run the tests
 
 ```bash
 cd bank && ./mvnw test          # 22 tests
 cd assistant && uv run pytest   # 11 tests
+cd bank-tools && uv run pytest  # 14 tests
 ```
 
-Neither suite needs Ollama or a network connection. The assistant's tests
-replace the real model with a fake one that returns a fixed answer, so they
+No suite needs Ollama, a running bank, or a network connection. The
+assistant's tests replace the real model with a fake one, and the tools' tests
+replace the bank with a fake one that answers the same four endpoints, so they
 give the same result every run.
 
 ## How the code is laid out
@@ -161,6 +255,11 @@ assistant/src/bank_assistant/
   llm.py         the Ollama client, behind a seam tests can fake
   settings.py    model name, URLs, paths
   schemas.py     what /chat takes in and gives back
+
+bank-tools/src/bank_tools/
+  server.py      the MCP server and its four tools
+  bank.py        the bank's API over HTTP, and its errors in plain words
+  settings.py    where the bank is
 ```
 
 Controllers only handle HTTP; every bank rule is enforced in a service, so a

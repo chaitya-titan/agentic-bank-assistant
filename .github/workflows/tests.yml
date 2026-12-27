@@ -40,3 +40,22 @@ jobs:
       - name: Run the assistant's tests
         working-directory: assistant
         run: uv run pytest
+
+  bank-tools:
+    name: bank tools tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Install the bank's tools
+        working-directory: bank-tools
+        run: uv sync --extra dev
+
+      - name: Run the bank tools' tests
+        working-directory: bank-tools
+        run: uv run pytest

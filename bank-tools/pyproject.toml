@@ -1,0 +1,30 @@
+[project]
+name = "bank-tools"
+version = "0.1.0"
+description = "An MCP server that lets an assistant use the bank: balances, transfers and history"
+requires-python = ">=3.11"
+dependencies = [
+    "mcp>=2.4",
+    "httpx>=0.27",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0",
+    "pytest-asyncio>=0.24",
+]
+
+[project.scripts]
+bank-tools = "bank_tools.server:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/bank_tools"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
