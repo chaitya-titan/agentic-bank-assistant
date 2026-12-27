@@ -7,6 +7,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 
+import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.greaterThan;
 import static org.hamcrest.Matchers.is;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -84,6 +85,17 @@ class AccountApiTests {
 			.perform(post("/accounts").contentType(MediaType.APPLICATION_JSON)
 				.content("{\"name\":\"Vikram\",\"balance\":500}"))
 			.andExpect(status().isConflict());
+	}
+
+	@Test
+	void showingAllAccountsIncludesEachNameAndBalance() throws Exception {
+		createAccount("Lata listed", 100);
+		createAccount("Omar listed", 750);
+
+		this.mvc.perform(get("/accounts"))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$[?(@.name=='Lata listed')].balance", contains(100)))
+			.andExpect(jsonPath("$[?(@.name=='Omar listed')].balance", contains(750)));
 	}
 
 	@Test

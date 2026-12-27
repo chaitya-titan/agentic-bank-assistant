@@ -39,4 +39,12 @@ public class Account {
 		return balance;
 	}
 
+	void withdraw(long amount) {
+		this.balance -= amount;
+	}
+
+	void deposit(long amount) {
+		this.balance += amount;
+	}
+
 }

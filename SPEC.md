@@ -10,6 +10,7 @@ What it does this week:
    amount and note.
 4. Shows past transfers for an account.
    GET /accounts/{id}/transfers
+5. Create a Get API that returns all the account with their balances in it as well
 
 What it does not do yet: login.
 

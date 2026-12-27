@@ -3,10 +3,11 @@ How to run it: - cd bank - ./mvnw spring-boot:run
 How to run the tests: - cd bank - ./mvnw test
 Rules:
 
+- Follow the MVC architecture inside the /bank.
 - Balances are whole numbers.
 - Account field has - id, name, balance,
 - Keep it small. Don’t add features I didn’t ask for.
-- Minimum balance should be 100. If not provided, reject with appropriate status code.
+- Minimum balance during the account creation should be 100. If not provided, reject with appropriate status code.
 - No duplicate accounts are allowed.
 - Show me your plan and wait for my OK before writing code.
 - Use one controller per topic, plus a service for the rules.
