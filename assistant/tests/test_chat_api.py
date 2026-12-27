@@ -26,7 +26,7 @@ def test_the_model_is_sent_the_rules_and_the_customers_message(
 
     prompt = fake_model.last_prompt
     assert "How many characters can a note have?" in prompt
-    assert "200 letters" in prompt  # straight out of bank-rules.md
+    assert "200 characters" in prompt  # straight out of bank-rules.md
     assert "I don't know" in prompt  # the instructions went along too
 
 
