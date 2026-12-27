@@ -50,3 +50,42 @@ How I will check it:
 
 Built with: Spring Boot. Data is kept in H2, a small database
 that runs inside the app.
+
+
+The assistant
+=============
+
+What it is: a small Python and FastAPI app in the folder
+assistant. It answers customers' questions about the bank.
+
+What it does:
+
+1. POST /chat with a message returns an answer.
+   Send {"message": "..."} and get {"answer": "..."} back.
+
+How it works: every time, the model is sent three things in
+this order - the instructions, the text of bank-rules.md, and
+the customer's message. Editing bank-rules.md changes the
+answers; no code changes needed.
+
+Model: llama3.2:3b, running locally with Ollama. The model
+name is the setting OLLAMA_MODEL, so it can be changed later.
+
+Rules:
+
+- It answers only from bank-rules.md.
+- If the rules do not answer the question, it says exactly
+  "I don't know". It never guesses.
+- An empty message: error. The model cannot be reached: error.
+
+What it does not do yet: it does not connect to the bank. It
+cannot look up an account or move money.
+
+How I will check it:
+
+- "How many characters can a note have?" -> 200
+- "Do you offer credit cards?" -> "I don't know"
+- The automatic tests use a fake model, so they always give
+  the same result.
+
+How to run it: see AGENTS.md.

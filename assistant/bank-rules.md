@@ -1,0 +1,9 @@
+- While creating account, the minimum balance should be at least 100.
+- Currently our bank does not allow decimal numbers, so transfer whole number amount.
+- Our bank does not offer a loan requirement.
+- While transferring money, the note should not be more than 200 letters.
+- Do not transfer negative amount of money.
+- Self transfering to you own account is not allowed.
+- Each name can have one account only.
+- You can't send more money than you have in your account.
+- You can see your past transfers.
