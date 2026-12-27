@@ -6,7 +6,8 @@ from pydantic import BaseModel, Field
 
 
 class ChatRequest(BaseModel):
-    message: str = Field(description="The customer's question.")
+    customer: str = Field(description="The name of the customer who is talking.")
+    message: str = Field(description="What the customer said.")
 
 
 class ChatResponse(BaseModel):

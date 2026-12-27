@@ -4,18 +4,26 @@ The bank (Java, Spring Boot) is in /bank.
 How to run it: - cd bank - ./mvnw spring-boot:run
 How to run the tests: - cd bank - ./mvnw test
 
-The assistant (Python, FastAPI) is in /assistant. It answers
-customers' questions from assistant/bank-rules.md, using
+The assistant (Python, FastAPI) is in /assistant. POST /chat
+takes a customer and a message. It answers questions about how
+the bank works from assistant/bank-rules.md, and it acts on
+the customer's own account through the bank's tools, using
 llama3.2:3b on a local Ollama.
 How to set it up: - cd assistant - uv sync --extra dev
-How to run it: - ollama serve (in its own terminal)
+How to run it: - the bank must be running (see above)
 
+- ollama serve (in its own terminal)
 - cd assistant - uv run fastapi dev src/bank_assistant/main.py
+  It starts the bank's tools itself, as a child process, the
+  first time a customer needs them. Set up /bank-tools first.
   How to run the tests: - cd assistant - uv run pytest
-  The tests use a fake model, so they need neither Ollama nor
-  the network.
+  The tests use a fake model and fake tools, so they need
+  neither Ollama, nor the bank's tools, nor a running bank,
+  nor the network.
   Settings: OLLAMA_MODEL (default llama3.2:3b), OLLAMA_URL
-  (default http://localhost:11434), BANK_RULES_PATH.
+  (default http://localhost:11434), BANK_RULES_PATH,
+  BANK_TOOLS_COMMAND (default: uv --directory ../bank-tools
+  run bank-tools), MAX_TOOL_STEPS (default 5).
 
 The bank's tools (Python, MCP) are in /bank-tools. They are an
 MCP server with five tools - show_balance, create_account,
@@ -46,10 +54,19 @@ Rules:
 - Follow the MVC architecture inside the /bank.
 - In /assistant and /bank-tools, keep the src layout and
   snake_case modules.
-- The assistant answers only from bank-rules.md. If the rules
-  do not answer the question, it says "I don't know".
-- The assistant's tests always use a fake model, never the
-  real one.
+- The assistant answers questions about how the bank works
+  from bank-rules.md and nothing else. If neither the rules
+  nor a tool answers the question, it says "I don't know".
+- The assistant acts on the customer's own account through
+  the bank's tools, and on no one else's. Who the customer is
+  is settled in code, not in the prompt: show_balance and
+  past_transfers always read the customer's own account,
+  send_money always pays out of it, and the model is offered
+  only those three tools. Whatever the model asks for, it
+  cannot reach the bank any other way.
+- The assistant's loop stops after 5 turns.
+- The assistant's tests always use a fake model and fake
+  tools, never the real ones.
 - The bank's tools hold no money rules: the bank decides, and
   a tool repeats what the bank said. Only those five tools.
 - The bank tools' tests always use a fake bank, never a
