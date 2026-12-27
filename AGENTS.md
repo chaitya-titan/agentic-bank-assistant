@@ -8,3 +8,8 @@ Rules:
 - Keep it small. Don’t add features I didn’t ask for.
 - Minimum balance should be 100. If not provided, reject with appropriate status code.
 - No duplicate accounts are allowed.
+- Show me your plan and wait for my OK before writing code.
+- Use one controller per topic, plus a service for the rules.
+- Write a test for every check in SPEC.md.
+- Bad amount or not enough money: 400. Not found: 404.
+- Name already exists: 409.
