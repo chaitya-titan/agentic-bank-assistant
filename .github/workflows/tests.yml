@@ -1,0 +1,42 @@
+name: tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  bank:
+    name: bank tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+
+      - name: Run the bank's tests
+        working-directory: bank
+        run: ./mvnw -B test
+
+  assistant:
+    name: assistant tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Install the assistant
+        working-directory: assistant
+        run: uv sync --extra dev
+
+      - name: Run the assistant's tests
+        working-directory: assistant
+        run: uv run pytest

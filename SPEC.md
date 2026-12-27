@@ -89,3 +89,25 @@ How I will check it:
   the same result.
 
 How to run it: see AGENTS.md.
+
+
+Automatic checks
+================
+
+What it is: GitHub Actions runs both test suites on every
+push and on every pull request.
+
+What it does:
+
+1. The bank job sets up Java 21 and runs `./mvnw -B test`
+   in the bank folder.
+2. The assistant job sets up uv, runs `uv sync --extra dev`
+   and then `uv run pytest` in the assistant folder. The
+   tests use the fake model, so the job needs neither
+   Ollama nor the network.
+
+The two jobs run separately, so a failure shows which side
+broke. A push with working code shows a green tick; a push
+with a broken test shows a red cross.
+
+Where it lives: .github/workflows/tests.yml
