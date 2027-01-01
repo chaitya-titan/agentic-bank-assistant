@@ -6,9 +6,14 @@ a real model would ask for; what the assistant then does is what is under test.
 
 from __future__ import annotations
 
+import logging
+
+import pytest
 from fastapi.testclient import TestClient
 
 from conftest import FakeBankTools, FakeModel, asks_for, says
+from bank_assistant.conversation import SOMETHING_WENT_WRONG
+from bank_assistant.llm import ModelReply, ToolCall
 
 
 def ask(client: TestClient, customer: str, message: str) -> str:
@@ -220,7 +225,54 @@ def test_the_loop_stops_after_five_steps(
 
     assert fake_model.turns == 5
     assert len(fake_tools.calls) == 5
-    assert answer == "I don't know"
+    # Running out of steps is a breakdown, not a question we could not answer.
+    assert answer == SOMETHING_WENT_WRONG
+
+
+def test_running_out_of_steps_does_not_pass_off_a_half_answer(
+    client: TestClient, fake_model: FakeModel
+) -> None:
+    """The model keeps talking while it asks for tools. None of it is the answer."""
+    fake_model.will_say(
+        ModelReply(
+            text="Let me look that up.",
+            tool_calls=(ToolCall(name="show_balance", arguments={"name": "Asha"}),),
+        )
+    )
+
+    answer = ask(client, "Asha", "What's my balance?")
+
+    assert answer == SOMETHING_WENT_WRONG
+    assert "Let me look that up." not in answer
+
+
+# --- every tool the model asks for is logged --------------------------
+
+
+def test_each_tool_the_model_asks_for_is_logged_as_ran_or_refused(
+    client: TestClient,
+    fake_model: FakeModel,
+    fake_tools: FakeBankTools,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    fake_model.will_say(
+        ModelReply(
+            tool_calls=(
+                ToolCall(name="show_balance", arguments={"name": "Asha"}),
+                ToolCall(name="show_balance", arguments={"name": "Ravi"}),
+                ToolCall(name="show_all_accounts", arguments={}),
+            )
+        ),
+        says("You have 1000."),
+    )
+
+    with caplog.at_level(logging.INFO, logger="bank_assistant.conversation"):
+        ask(client, "Asha", "What's my balance?")
+
+    logged = [record.getMessage() for record in caplog.records]
+    assert logged[0] == "Tool show_balance: ran"
+    assert logged[1].startswith("Tool show_balance: refused")
+    assert logged[2].startswith("Tool show_all_accounts: refused")
 
 
 def test_a_model_that_answers_straight_away_takes_one_step(

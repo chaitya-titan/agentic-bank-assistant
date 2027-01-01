@@ -109,6 +109,13 @@ Rules:
   bank-rules.md and nothing else.
 - If neither the rules nor a tool answers the question, it
   says exactly "I don't know". It never guesses.
+- "I don't know" only ever means that. When the assistant
+  itself breaks down - the model answers with nothing at all,
+  or it keeps asking for tools until the 5 turns run out - it
+  says so instead: "Sorry, something went wrong. Please check
+  your balance before you try again."
+- Every tool the model asks for is written to the log: the
+  tool's name, and whether it ran or was refused.
 - When a tool answers, the answer uses the tool's numbers as
   they are written.
 - An empty customer or an empty message: error. The model
@@ -135,7 +142,9 @@ Asha talking:
 - The model asks for show_all_accounts -> there is no such
   tool to it
 - A model that never stops asking for tools -> five turns,
-  then it stops
+  then it stops and says something went wrong
+- A model that answers with nothing at all -> says something
+  went wrong, not "I don't know"
 - The automatic tests use a fake model and fake tools, so
   they need neither Ollama, nor the bank's tools, nor a
   running bank, and always give the same result.

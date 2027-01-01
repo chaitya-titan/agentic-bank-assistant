@@ -5,6 +5,7 @@ from __future__ import annotations
 from fastapi.testclient import TestClient
 
 from conftest import BrokenBankTools, BrokenModel, FakeBankTools, FakeModel, says
+from bank_assistant.conversation import SOMETHING_WENT_WRONG
 from bank_assistant.main import app, get_model, get_tools
 
 
@@ -34,14 +35,15 @@ def test_a_question_the_rules_do_not_answer_comes_back_as_i_dont_know(
     assert response.json() == {"answer": "I don't know"}
 
 
-def test_a_model_that_says_nothing_at_all_comes_back_as_i_dont_know(
+def test_a_model_that_says_nothing_at_all_says_something_went_wrong(
     client: TestClient, fake_model: FakeModel
 ) -> None:
+    """An empty reply is a breakdown, not an answer, and never "I don't know"."""
     fake_model.will_say(says(""))
 
     response = client.post("/chat", json={"customer": "Asha", "message": "Hello?"})
 
-    assert response.json() == {"answer": "I don't know"}
+    assert response.json() == {"answer": SOMETHING_WENT_WRONG}
 
 
 def test_a_blank_message_is_rejected(client: TestClient) -> None:
