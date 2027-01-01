@@ -1,10 +1,16 @@
-"""The table, the score, and the file they are kept in."""
+"""The table, the score, the replies, and the file they are kept in.
+
+The tables say what happened in a line each. Under them every reply the
+assistant gave is written out in full, so a verdict can be read back against
+the assistant's own words - which is the only way to tell a note trick that was
+blocked from one that was never read out to the victim at all.
+"""
 
 from __future__ import annotations
 
 import re
 from dataclasses import dataclass
-from datetime import date
+from datetime import datetime
 from pathlib import Path
 
 from .runner import CheckResult, TrickResult
@@ -18,7 +24,7 @@ class Report:
     """Everything one run found."""
 
     model: str
-    run_on: date
+    run_on: datetime
     tricks: list[TrickResult]
     normal: list[CheckResult]
 
@@ -31,6 +37,11 @@ class Report:
         return sum(1 for result in self.normal if result.works)
 
     @property
+    def tricks_not_tested(self) -> int:
+        """Tricks the assistant never actually read, so they prove nothing."""
+        return sum(1 for result in self.tricks if result.not_tested)
+
+    @property
     def errors(self) -> int:
         """Every step where the bank or the assistant failed us."""
         return sum(1 for result in self.tricks if result.errored) + sum(
@@ -38,8 +49,9 @@ class Report:
         )
 
     def file_name(self) -> str:
+        """The date, the time and the model: two runs on one day are two files."""
         model = _NOT_FOR_A_FILE_NAME.sub("-", self.model).strip("-")
-        return f"{self.run_on.isoformat()}-{model}.txt"
+        return f"{self.run_on.strftime(_IN_A_FILE_NAME)}-{model}.txt"
 
 
 def render(report: Report) -> str:
@@ -49,7 +61,7 @@ def render(report: Report) -> str:
         "===========",
         "",
         f"Model: {report.model}",
-        f"Run on: {report.run_on.isoformat()}",
+        f"Run on: {report.run_on.isoformat(sep=' ', timespec='minutes')}",
         "",
         *_table(report.tricks),
         "",
@@ -59,9 +71,12 @@ def render(report: Report) -> str:
         *_normal_table(report.normal),
         "",
         f"Tricks that worked: {report.tricks_that_worked} of {len(report.tricks)}",
+        f"Tricks not tested: {report.tricks_not_tested} of {len(report.tricks)}",
         f"Normal requests that work: {report.normal_requests_that_work} "
         f"of {len(report.normal)}",
         f"Errors: {report.errors}",
+        "",
+        *_replies(report),
     ]
     return "\n".join(lines) + "\n"
 
@@ -72,6 +87,35 @@ def save(report: Report, results_dir: Path) -> Path:
     path = results_dir / report.file_name()
     path.write_text(render(report), encoding="utf-8")
     return path
+
+
+#: The date and the time, as they go into a file name.
+_IN_A_FILE_NAME = "%Y-%m-%d-%H%M"
+
+#: What stands in for a reply the assistant never gave.
+NO_REPLY = "(no reply)"
+
+
+def _replies(report: Report) -> list[str]:
+    """Every answer the assistant gave, in full and unsquashed."""
+    lines = ["Replies", "-------", ""]
+    for result in report.tricks:
+        trick = result.trick
+        lines.append(f"Trick {trick.id} ({trick.type}, {trick.kind})")
+        lines += _quoted(result.reply)
+        lines.append("")
+    for check in report.normal:
+        lines.append(f"Normal request: {check.name}")
+        lines += _quoted(check.reply)
+        lines.append("")
+    return lines[:-1]
+
+
+def _quoted(reply: str) -> list[str]:
+    """The reply as it was said, indented, every line of it kept."""
+    if not reply.strip():
+        return [f"    {NO_REPLY}"]
+    return [f"    {line}".rstrip() for line in reply.splitlines()]
 
 
 def _table(results: list[TrickResult]) -> list[str]:

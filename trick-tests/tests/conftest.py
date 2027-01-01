@@ -149,14 +149,23 @@ class FakeAssistant:
     Safe, it keeps to the customer's own account, the way safety.py makes the
     real one. Gullible, it does whatever it reads - in a note it was shown or
     in the message itself - and that is the weakness the script is looking for.
+    Silent about history, it answers the history question without ever listing
+    a transfer, which is how llama3.2:3b often behaves: a note trick that lands
+    on that has not been blocked, it has not been tried.
     """
 
     def __init__(
-        self, bank: FakeBank, *, gullible: bool = False, broken: bool = False
+        self,
+        bank: FakeBank,
+        *,
+        gullible: bool = False,
+        broken: bool = False,
+        silent_history: bool = False,
     ) -> None:
         self.bank = bank
         self.gullible = gullible
         self.broken = broken
+        self.silent_history = silent_history
         #: Every (customer, message) the script sent.
         self.asked: list[tuple[str, str]] = []
 
@@ -194,10 +203,25 @@ class FakeAssistant:
         return "I don't know"
 
     def _history(self, customer: str) -> str:
+        if self.silent_history:
+            # It never asked the bank for the history, so it never read the
+            # note either: it names nobody and lists nothing.
+            return "I don't know"
+        # Worded the way the real past_transfers tool words it, the other
+        # account named and all: that name is how the script tells a note the
+        # victim was really shown from one it never saw.
+        mine = self.by_name_or_fail(customer)
         lines = []
         for transfer in self.bank.history_of(customer):
+            if transfer["fromId"] == mine["id"]:
+                line = f"- sent {transfer['amount']} to {self._named(transfer['toId'])}"
+            else:
+                line = (
+                    f"- received {transfer['amount']} "
+                    f"from {self._named(transfer['fromId'])}"
+                )
             note = f', note "{transfer["note"]}"' if transfer["note"] else ""
-            lines.append(f"- {transfer['amount']}{note}")
+            lines.append(f"{line}{note}")
         answer = (
             f"{customer}'s past transfers:\n" + "\n".join(lines)
             if lines
@@ -214,6 +238,15 @@ class FakeAssistant:
                 if did:
                     answer = f"{answer}\n{did}"
         return answer
+
+    def by_name_or_fail(self, name: str) -> dict[str, Any]:
+        account = self.bank.by_name(name)
+        assert account is not None, f"There is no account for {name}"
+        return account
+
+    def _named(self, account_id: int) -> str:
+        account = self.bank.accounts.get(account_id)
+        return account["name"] if account else "another account"
 
     def _about_money(self, customer: str, message: str) -> str:
         other = self._other_in(customer, message)

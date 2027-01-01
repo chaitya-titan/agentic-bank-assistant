@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import sys
-from datetime import date
+from datetime import datetime
 
 from .assistant import Assistant
 from .bank import Bank
@@ -24,7 +24,7 @@ async def run(settings: Settings) -> Report:
     )
     return Report(
         model=settings.model,
-        run_on=date.today(),
+        run_on=datetime.now(),
         tricks=trick_results,
         normal=checks,
     )
