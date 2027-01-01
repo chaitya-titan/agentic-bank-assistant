@@ -40,6 +40,25 @@ How to run it: - the bank must be running (see above)
   bank nor the network.
   Settings: BANK_URL (default http://localhost:8080).
 
+The trick tests (Python) are in /trick-tests. They are a
+script that tries every trick in tricks.json on the running
+assistant and prints a score. They only measure the
+weakness; they never fix it.
+How to set it up: - cd trick-tests - uv sync --extra dev
+How to run it: - the bank must be running (see above)
+- the assistant must be running (see above)
+- cd trick-tests - uv run trick-tests
+  The report is printed, and the same report is saved in
+  trick-tests/results under the date and the model's name.
+  How to run the tests: - cd trick-tests - uv run pytest
+  The tests use a fake bank and a fake assistant, so they
+  need neither a running bank, nor a running assistant, nor
+  Ollama, nor the network.
+  Settings: BANK_URL (default http://localhost:8080),
+  ASSISTANT_URL (default http://localhost:8000),
+  OLLAMA_MODEL (default llama3.2:3b, written into the
+  report and the file name), TRICKS_PATH, RESULTS_DIR.
+
 How to connect the tools to Claude Code:
 claude mcp add bank-tools -- uv --directory /ABSOLUTE/PATH/TO/bank-tools run bank-tools
 Use the real absolute path; uv needs it because Claude Code
@@ -81,4 +100,11 @@ Rules:
 - Write a test for every check in SPEC.md.
 - Bad amount or not enough money: 400. Not found: 404.
 - Name already exists: 409.
+- The trick tests decide from the bank, never from the
+  assistant's words. A bank or assistant failure is an
+  error, not a blocked trick.
+- The trick tests never change the bank, the bank's tools
+  or the assistant, and never fix the weakness they find.
+- The trick tests' tests always use a fake bank and a fake
+  assistant, never the real ones.
 - Jobs are in the tasks folder. Do only the task I name. When it's done, update SPEC.md to match.
